@@ -1,0 +1,69 @@
+name: fedora-upgrade
+on:
+  schedule:
+    - cron: "00 08 * * 1" # every Monday at 08:00 UTC
+  workflow_dispatch: # allow manually triggering the check
+jobs:
+  check:
+    name: Check for Fedora upgrades
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Open an issue if an upgrade is ready or due
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          recipe=$(yq -o=json recipes/recipe.yml)
+          base=$(jq -r '."base-image"' <<< "$recipe")
+          current=$(jq -r '."image-version"' <<< "$recipe")
+          next=$((current + 1))
+          releases=$(curl -fsSL --retry 5 'https://bodhi.fedoraproject.org/releases/?rows_per_page=100')
+
+          # Opens each issue only once, even if it has been closed since
+          notify() {
+            local titles
+            titles=$(gh issue list --state all --limit 1000 --json title --jq '.[].title')
+            if ! grep -qxF "$1" <<< "$titles"; then
+              gh issue create --title "$1" --body "$2" --assignee "$GITHUB_REPOSITORY_OWNER"
+            fi
+          }
+
+          # Warn 60 days before the current version reaches end of life
+          eol=$(jq -er --arg v "F$current" '.releases[] | select(.name == $v) | .eol' <<< "$releases")
+          if [[ $(date -d "$eol" +%s) -lt $(date -d '+60 days' +%s) ]]; then
+            notify "Fedora $current reaches end of life on $eol" \
+              "Upgrade \`image-version\` in \`recipes/recipe.yml\` before then."
+          fi
+
+          state=$(jq -r --arg v "F$next" '.releases[] | select(.name == $v) | .state' <<< "$releases")
+          if [[ "$state" != current ]]; then
+            echo "Fedora $next has not been released yet"
+            exit 0
+          fi
+          if ! skopeo inspect --no-tags "docker://$base:$next" > /dev/null; then
+            echo "$base:$next is not available yet"
+            exit 0
+          fi
+
+          # Resolve and download the recipe's packages on the next version
+          dnf=$(jq '.modules[] | select(.type == "dnf")' <<< "$recipe")
+          COPRS=$(jq -r '.repos.copr[]?' <<< "$dnf")
+          REPOS=$(jq -r '.repos.files[]?' <<< "$dnf")
+          PACKAGES=$(jq -r '.install.packages[]?' <<< "$dnf")
+          export COPRS REPOS PACKAGES
+          if docker run --rm -e COPRS -e REPOS -e PACKAGES "quay.io/fedora/fedora:$next" bash -euc '
+            dnf -y install dnf5-plugins
+            for copr in $COPRS; do dnf -y copr enable "$copr"; done
+            for repo in $REPOS; do dnf config-manager addrepo --from-repofile="$repo"; done
+            dnf -y install --downloadonly $PACKAGES
+          '; then
+            notify "Fedora $next is ready to upgrade to" \
+              "The base image and all packages are available. Set \`image-version: $next\` in \`recipes/recipe.yml\`."
+          else
+            echo "Some packages are not available for Fedora $next yet"
+          fi
