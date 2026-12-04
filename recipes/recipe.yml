@@ -17,26 +17,31 @@ modules:
       - source: system
         destination: / # copies files/system/* (* means everything inside it) into your image's root folder /
 
-  - type: rpm-ostree
+  - type: dnf
     repos:
-      - https://copr.fedorainfracloud.org/coprs/scottames/ghostty/repo/fedora-%OS_VERSION%/scottames-ghostty-fedora-%OS_VERSION%.repo
-      - https://pkg.cloudflareclient.com/cloudflare-warp-ascii.repo
-    keys:
-      - https://pkg.cloudflareclient.com/pubkey.gpg
+      disable:
+        - fedora-multimedia
+      files:
+        - https://copr.fedorainfracloud.org/coprs/scottames/ghostty/repo/fedora-%OS_VERSION%/scottames-ghostty-fedora-%OS_VERSION%.repo
+        - https://pkg.cloudflareclient.com/cloudflare-warp-ascii.repo
+      keys:
+        - https://pkg.cloudflareclient.com/pubkey.gpg
     install:
-      - cloudflare-warp  # Cloudflare One Client (WARP)
-      - distrobox
-      - ghostty
-      - strace
-      - davfs2  # Mount WebDAV shares
-      - qjackctl
-      - fluidsynth
-      - qsynth
+      packages:
+        - cloudflare-warp  # Cloudflare One Client (WARP)
+        - distrobox
+        - ghostty
+        - strace
+        - davfs2  # Mount WebDAV shares
+        - qjackctl
+        - fluidsynth
+        - qsynth
     remove:
-      # example: removing firefox (in favor of the flatpak)
-      # "firefox" is the main package, "firefox-langpacks" is a dependency
-      - firefox
-      - firefox-langpacks # also remove firefox dependency (not required for all packages, this is a special case)
+      packages:
+        # example: removing firefox (in favor of the flatpak)
+        # "firefox" is the main package, "firefox-langpacks" is a dependency
+        - firefox
+        - firefox-langpacks # also remove firefox dependency (not required for all packages, this is a special case)
 
   - type: systemd
     system:
@@ -71,4 +76,3 @@ modules:
           - org.gnome.eog
 
   - type: signing # this sets up the proper policy & signing files for signed images to work fully
-
