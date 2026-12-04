@@ -21,6 +21,9 @@ modules:
     repos:
       disable:
         - fedora-multimedia
+
+  - type: dnf
+    repos:
       files:
         - https://copr.fedorainfracloud.org/coprs/scottames/ghostty/repo/fedora-%OS_VERSION%/scottames-ghostty-fedora-%OS_VERSION%.repo
         - https://pkg.cloudflareclient.com/cloudflare-warp-ascii.repo
@@ -37,6 +40,7 @@ modules:
         - fluidsynth
         - qsynth
     remove:
+      auto-remove: false
       packages:
         # example: removing firefox (in favor of the flatpak)
         # "firefox" is the main package, "firefox-langpacks" is a dependency
