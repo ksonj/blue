@@ -7,7 +7,7 @@ description: This is my personal OS image.
 
 # the base image to build on top of (FROM) and the version tag to use
 base-image: ghcr.io/ublue-os/kinoite-main
-image-version: 43 # latest is also supported if you want new updates ASAP
+image-version: 44 # latest is also supported if you want new updates ASAP
 
 # module configuration, executed in order
 # you can include multiple instances of the same module
@@ -17,26 +17,31 @@ modules:
       - source: system
         destination: / # copies files/system/* (* means everything inside it) into your image's root folder /
 
-  - type: rpm-ostree
+  - type: dnf
     repos:
-      - https://copr.fedorainfracloud.org/coprs/scottames/ghostty/repo/fedora-%OS_VERSION%/scottames-ghostty-fedora-%OS_VERSION%.repo
-      - https://pkg.cloudflareclient.com/cloudflare-warp-ascii.repo
-    keys:
-      - https://pkg.cloudflareclient.com/pubkey.gpg
+      copr:
+        - scottames/ghostty
+      files:
+        - https://pkg.cloudflareclient.com/cloudflare-warp-ascii.repo
+      keys:
+        - https://pkg.cloudflareclient.com/pubkey.gpg
     install:
-      - cloudflare-warp  # Cloudflare One Client (WARP)
-      - distrobox
-      - ghostty
-      - strace
-      - davfs2  # Mount WebDAV shares
-      - qjackctl
-      - fluidsynth
-      - qsynth
+      packages:
+        - cloudflare-warp  # Cloudflare One Client (WARP)
+        - distrobox
+        - ghostty
+        - strace
+        - davfs2  # Mount WebDAV shares
+        - qjackctl
+        - fluidsynth
+        - qsynth
     remove:
-      # example: removing firefox (in favor of the flatpak)
-      # "firefox" is the main package, "firefox-langpacks" is a dependency
-      - firefox
-      - firefox-langpacks # also remove firefox dependency (not required for all packages, this is a special case)
+      auto-remove: false # only remove the listed packages, as rpm-ostree did
+      packages:
+        # example: removing firefox (in favor of the flatpak)
+        # "firefox" is the main package, "firefox-langpacks" is a dependency
+        - firefox
+        - firefox-langpacks # also remove firefox dependency (not required for all packages, this is a special case)
 
   - type: systemd
     system:
